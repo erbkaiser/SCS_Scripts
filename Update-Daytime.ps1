@@ -2,6 +2,7 @@
     Update-Daytime.ps1
     -----------------------
     Updates day_in_year, its date comment, regional summer_time (CET/CEST for ETS2 and PST/PDT for ATS), and thunderstorm_probability in each available env_data.sii file.
+    By default it will use the day number of the upcoming Wednesday.
 #>
 
 # Resolve Documents through Windows so OneDrive folder redirection is honored.
