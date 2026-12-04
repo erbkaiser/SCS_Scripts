@@ -1,7 +1,7 @@
 <#  
     Update-Daytime.ps1
     -----------------------
-    Updates day_in_year, its date comment, regional summer_time (CET/CEST for ETS2 and PST/PDT for ATS), and thunderstorm_probability in both env_data.sii files.
+    Updates day_in_year, its date comment, regional summer_time (CET/CEST for ETS2 and PST/PDT for ATS), and thunderstorm_probability in each available env_data.sii file.
 #>
 
 # Resolve Documents through Windows so OneDrive folder redirection is honored.
@@ -274,15 +274,40 @@ function Show-ExitPrompt {
 
 # Write a report to the console
 try {
+    $profiles = @(
+        [pscustomobject]@{
+            Name = 'ETS2'
+            Path = $Ets2File
+            TimeZoneId = 'W. Europe Standard Time'
+        },
+        [pscustomobject]@{
+            Name = 'ATS'
+            Path = $AtsFile
+            TimeZoneId = 'Pacific Standard Time'
+        }
+    )
+    $availableProfiles = @($profiles | Where-Object { Test-Path -Path $_.Path -PathType Leaf })
+    if ($availableProfiles.Count -eq 0) {
+        throw "No ETS2 or ATS env_data.sii files found. Checked '$Ets2File' and '$AtsFile'."
+    }
+
     $nextWed = Get-NextWednesday
     $day = $nextWed.DayOfYear
     $thunderstormProbability = Get-ThunderstormProbability -DayOfYear $day -ReferenceDate $nextWed
 
-    $ets2Update = Update-EnvProfileFile -Path $Ets2File -TimeZoneId "W. Europe Standard Time" -NewDay $day -NewDate $nextWed -ThunderstormProbability $thunderstormProbability
-    $atsUpdate = Update-EnvProfileFile -Path $AtsFile -TimeZoneId "Pacific Standard Time" -NewDay $day -NewDate $nextWed -ThunderstormProbability $thunderstormProbability
+    $updates = @(
+        foreach ($profile in $availableProfiles) {
+            $profileUpdate = Update-EnvProfileFile -Path $profile.Path -TimeZoneId $profile.TimeZoneId -NewDay $day -NewDate $nextWed -ThunderstormProbability $thunderstormProbability
+            [pscustomobject]@{
+                Name = $profile.Name
+                Update = $profileUpdate
+            }
+        }
+    )
 
-    $thunderstormPercent = [int][math]::Round($ets2Update.ThunderstormProbability * 100)
-    Write-Host "Updated ETS2 and ATS:"
+    $thunderstormPercent = [int][math]::Round($updates[0].Update.ThunderstormProbability * 100)
+    $updatedNames = ($updates | ForEach-Object { $_.Name }) -join ' and '
+    Write-Host "Updated ${updatedNames}:"
     Write-Host ("  {0,-14}:" -f 'day in year') -ForegroundColor Cyan -NoNewline
     Write-Host " $day"
     Write-Host ("  {0,-14}:" -f 'current date') -ForegroundColor Cyan -NoNewline
@@ -290,14 +315,16 @@ try {
     Write-Host ("  {0,-14}:" -f 'thunderstorms') -ForegroundColor Cyan -NoNewline
     Write-Host " ${thunderstormPercent}%"
 
-    $hasDstTransition = $ets2Update.PreviousSummerTime -ne $ets2Update.SummerTime -or
-        $atsUpdate.PreviousSummerTime -ne $atsUpdate.SummerTime
+    $hasDstTransition = @($updates | Where-Object {
+        $_.Update.PreviousSummerTime -ne $_.Update.SummerTime
+    }).Count -gt 0
     if ($hasDstTransition) {
         Write-Host
     }
 
-    Write-DstTransitionReport -Name 'ETS2' -Update $ets2Update
-    Write-DstTransitionReport -Name 'ATS' -Update $atsUpdate
+    foreach ($item in $updates) {
+        Write-DstTransitionReport -Name $item.Name -Update $item.Update
+    }
 }
 catch {
     Write-Error $_.Exception.Message
