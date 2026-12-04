@@ -3,6 +3,8 @@ Helper scripts for working with Euro Truck Simulator 2 and American Truck Simula
 These scripts require scs_packer.exe to exist somewhere on your %PATH or its location must be manually provided with -ToolsFolder "C:\Tools" where C:\Tools is the valid location.
 Available at https://modding.scssoft.com/wiki/Documentation/Tools/Game_Archive_Packer
 
+Most scripts also require both .psm1 helper files for shared code, those are marked with § in the brief descriptions below.
+
 They work with Powershell 5.1 or later.
 
 ---
